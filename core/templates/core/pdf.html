@@ -1,0 +1,153 @@
+{% extends "core/base.html" %}
+{% block content %}
+
+<div class="card">
+  <div class="header">
+    <div>
+      <h1 class="title">Caso 2 — Extracción de CUFE</h1>
+      <p class="subtitle">
+        Sube uno o varios PDFs. Se extrae el CUFE, se calcula páginas y tamaño, y se guarda en SQLite.
+      </p>
+    </div>
+  </div>
+
+  <form id="pdfForm" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="form-row">
+      <div class="field">
+        <label>{{ form.files.label }}</label>
+        {{ form.files }}
+        <div class="small" style="margin-top:6px;">Puedes seleccionar varios archivos.</div>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:end;">
+        <button id="pdfBtn" class="btn btn-primary" type="submit">Procesar PDFs</button>
+        <a class="btn btn-ghost" href="{% url 'pdf' %}">Limpiar</a>
+      </div>
+    </div>
+
+    <div id="loading" class="loading">Procesando... ⏳</div>
+  </form>
+
+  <script>attachLoading("pdfForm", "pdfBtn", "loading");</script>
+
+  {% if result %}
+    <div class="alert {% if result.ok %}ok{% else %}bad{% endif %}">
+      <p class="msg">
+        {% if result.ok %}✅{% else %}❌{% endif %}
+        {{ result.message }}
+      </p>
+    </div>
+
+    {% if result.items %}
+      <div class="section-title">Resultado del procesamiento</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Archivo</th>
+            <th>Páginas</th>
+            <th>CUFE</th>
+            <th>Peso (bytes)</th>
+            <th>Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in result.items %}
+            <tr>
+              <td>{{ it.file_name }}</td>
+              <td>{{ it.pages }}</td>
+              <td style="word-break: break-all; max-width:520px;">
+                {% if it.cufe %}{{ it.cufe }}{% else %}<i class="small">No encontrado</i>{% endif %}
+              </td>
+              <td>{{ it.file_size_bytes }}</td>
+              <td>{% if it.error %}{{ it.error }}{% else %}-{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div style="height: 16px;"></div>
+
+<div class="card">
+  <div class="header">
+    <div>
+      <h2 class="title" style="font-size:18px;">Registros guardados en SQLite</h2>
+      <p class="subtitle">Buscador por nombre de archivo o por CUFE, con paginación.</p>
+    </div>
+  </div>
+
+  <form method="get" class="form-row" style="margin-top:0;">
+    <div class="field">
+      <label>Buscar</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="Buscar por nombre de archivo o CUFE">
+    </div>
+
+    <div style="display:flex; gap:10px; align-items:end;">
+      <button class="btn btn-primary" type="submit">Buscar</button>
+      {% if q %}<a class="btn btn-ghost" href="{% url 'pdf' %}">Quitar filtro</a>{% endif %}
+    </div>
+  </form>
+
+  <div class="small" style="margin-top:10px;">
+    {% if page_obj.paginator.count > 0 %}
+      Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }} registros.
+    {% else %}
+      No hay registros aún.
+    {% endif %}
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Archivo</th>
+        <th>Páginas</th>
+        <th>CUFE</th>
+        <th>Peso</th>
+        <th>Fecha</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in page_obj.object_list %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td>{{ r.file_name }}</td>
+          <td>{{ r.pages }}</td>
+          <td style="max-width:520px; word-break: break-all;">
+            {% if r.cufe %}{{ r.cufe }}{% else %}<i class="small">No encontrado</i>{% endif %}
+          </td>
+          <td>{{ r.file_size_bytes }}</td>
+          <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6"><i class="small">No hay registros</i></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <div class="pager">
+      <div class="links">
+        {% if page_obj.has_previous %}
+          <a class="pill" href="?q={{ q|urlencode }}&page=1">« Primera</a>
+          <a class="pill" href="?q={{ q|urlencode }}&page={{ page_obj.previous_page_number }}">‹ Anterior</a>
+        {% endif %}
+      </div>
+
+      <div>Página <b>{{ page_obj.number }}</b> de <b>{{ page_obj.paginator.num_pages }}</b></div>
+
+      <div class="links">
+        {% if page_obj.has_next %}
+          <a class="pill" href="?q={{ q|urlencode }}&page={{ page_obj.next_page_number }}">Siguiente ›</a>
+          <a class="pill" href="?q={{ q|urlencode }}&page={{ page_obj.paginator.num_pages }}">Última »</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "core/base.html" %}
+{% block content %}
+
+<div class="card">
+  <div class="header">
+    <div>
+      <h1 class="title">Caso 1 — Validación de archivo</h1>
+      <p class="subtitle">
+        Sube un archivo separado por comas (sin encabezado). Si valida, se guarda en SQLite. Si falla, se muestra el detalle del error.
+      </p>
+    </div>
+  </div>
+
+  <form id="csvForm" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="form-row">
+      <div class="field">
+        <label>{{ form.file.label }}</label>
+        {{ form.file }}
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:end;">
+        <button id="csvBtn" class="btn btn-primary" type="submit">Validar archivo</button>
+        <a class="btn btn-ghost" href="{% url 'csv' %}">Limpiar</a>
+      </div>
+    </div>
+
+    <div id="loading" class="loading">Procesando... ⏳</div>
+  </form>
+
+  <script>attachLoading("csvForm", "csvBtn", "loading");</script>
+
+  {% if result %}
+    <div class="alert {% if result.ok %}ok{% else %}bad{% endif %}">
+      <p class="msg">
+        {% if result.ok %}✅{% else %}❌{% endif %}
+        {{ result.message }}
+      </p>
+    </div>
+
+    {% if result.errors and result.errors|length > 0 %}
+      <div class="section-title">Errores de validación</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Fila</th>
+            <th>Columna</th>
+            <th>Dato</th>
+            <th>Mensaje</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in result.errors %}
+            <tr>
+              <td>{{ e.row }}</td>
+              <td>{{ e.col }}</td>
+              <td><code>{{ e.value }}</code></td>
+              <td>{{ e.msg }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  {% endif %}
+</div>
+
+{% endblock %}
